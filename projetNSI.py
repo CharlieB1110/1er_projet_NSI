@@ -1,7 +1,8 @@
 import pyxel
+import random
 # fenetre de 128 * 128 pixels
 pyxel.init(254, 128, title="Mon premier jeu")
-pyxel.load("res.pyxres")
+pyxel.load("res2.pyxres")
 
 fin_de_partie = False
 
@@ -9,12 +10,13 @@ fin_de_partie = False
 fenetre_x = 254
 fenetre_y = 128
 sol = 112
+nb_cadeaux = 0
 
 #position initiale du personnage (coin haut gauche du carré)
 taille_perso_x = 7
 taille_perso_y = 14
 perso_x = 60
-perso_y = sol - taille_perso_y
+perso_y = 60 - taille_perso_y
 vitesse = 2
 
 #Variables de l'obstacle
@@ -23,58 +25,93 @@ taille_obstacle_y = 14
 obstacle_x = 100
 obstacle_y = sol - taille_obstacle_y
 
+#Variables des cadeaux
+taille_cadeau_x = 8
+taille_cadeau_y = 9
+cadeau_x = 140
+cadeau_y = sol - taille_cadeau_y
+
+#Variables de la plateforme
+taille_plateforme_x = 100
+taille_plateforme_y = 20
+plateforme_x = 0
+plateforme_y = 60
+
 #Variables du saut
 saut_actif = False
-vitesse_saut = 0
 gravité = 1
 hauteur_saut = -8
+vitesse_chute = 0
 
-
-def deplacer_perso(x, y):
-    """Renvoie la nouvelle position du personnage selon les touches appuyées"""
-    
-    global saut_actif, vitesse_saut
-    
-    #Déplacements horizontaux
-    if pyxel.btn(pyxel.KEY_RIGHT) and x < fenetre_x - taille_perso_x:
-        x += vitesse
-    if pyxel.btn(pyxel.KEY_LEFT) and x > 0:
-        x -= vitesse
-    #if pyxel.btn(pyxel.KEY_DOWN) and y < 128 - 10:
-     #   y += vitesse
-    #if pyxel.btn(pyxel.KEY_UP) and y > 0:
-     #   y -= vitesse
-    
-    #Sauts
-    if pyxel.btn(pyxel.KEY_SPACE) and not saut_actif:
-        vitesse_saut = hauteur_saut
-        saut_actif = True
-        
-    if saut_actif:
-        
-        #Appliquer un effet de gravité
-        vitesse_saut += gravité
-        y += vitesse_saut
-        
-        #Vérifier si le personnage touche le sol
-        if y >= sol - taille_perso_y:
-            y = sol - taille_perso_y
-            vitesse_saut = 0
-            saut_actif = False
-        
-            
-            
-    return x, y
-    
 
 def collision(x1, y1, l1, h1, x2, y2, l2, h2):
     """Renvoie True si les deux éléments se chevauchent"""
     return x1 < x2 + l2 and x2 < x1 + l1 and y1 < y2 + h2 and y2 < y1 + h1
 
 
+
+def collision_plateforme(x, y, ancien_y, px, py, pl, ph):
+    """Renvoie True si le personnage atterit sur une plateforme"""
+    
+    bas_perso = y + taille_perso_y
+    ancien_bas = ancien_y + taille_perso_y
+    
+    #Chevauchement horizontal
+    horizontal = x < px + pl and px < x + taille_perso_x
+    
+    #Le personnage traverse le haut de la plateforme en tombant et pas en montant
+    vertical = ancien_bas <= py and bas_perso >= py
+    
+    return horizontal and vertical
+    
+
+def deplacer_perso(x, y):
+    """Renvoie la nouvelle position du personnage selon les touches appuyées"""
+    
+    global saut_actif, vitesse_chute
+    
+        
+    #Déplacements horizontaux
+    if pyxel.btn(pyxel.KEY_RIGHT) and x < fenetre_x - taille_perso_x:
+        x += vitesse
+    if pyxel.btn(pyxel.KEY_LEFT) and x > 0:
+        x -= vitesse
+    
+    #Sauts
+    if pyxel.btn(pyxel.KEY_SPACE) and not saut_actif:
+        vitesse_chute = hauteur_saut
+        saut_actif = True
+        
+    #Mémoriser l'ancienne position verticale
+    ancien_y = y
+    
+    #Gravité
+    if saut_actif or y < sol - taille_perso_y:
+        vitesse_chute += gravité
+        y += vitesse_chute
+    
+    #Vérifier si collision avec une plateforme
+    if collision_plateforme(x, y, ancien_y, plateforme_x, plateforme_y, taille_plateforme_x, taille_plateforme_y):
+        y = plateforme_y - taille_perso_y
+        vitesse_chute = 0
+        saut_actif = False
+    
+    #Vérifier si collision avec le sol
+    elif y >= sol - taille_perso_y:
+        y = sol - taille_perso_y
+        vitesse_chute = 0
+        saut_actif = False
+
+
+    return x, y
+    
+
+
+#-----------------------------------------------------------------------------------------------------------------------
+
 def update():
     """Mise à jour des variables (30 fois par seconde)"""
-    global perso_x, perso_y, fin_de_partie
+    global perso_x, perso_y, fin_de_partie, nb_cadeaux, cadeau_x, cadeau_y
     
     #Déplacements du personnage
     perso_x, perso_y = deplacer_perso(perso_x, perso_y)
@@ -82,6 +119,12 @@ def update():
     #Détection des collisions entre personnage et obstacle
     if collision(perso_x, perso_y, taille_perso_x, taille_perso_y, obstacle_x, obstacle_y, taille_obstacle_x, taille_obstacle_y):
         fin_de_partie = True
+
+    if collision(perso_x, perso_y, taille_perso_x, taille_perso_y, cadeau_x, cadeau_y, taille_cadeau_x, taille_cadeau_y):
+        nb_cadeaux += 1
+        cadeau_x = -100
+        cadeau_y = -100
+        
     
     #print(fin_de_partie)
     
@@ -90,11 +133,15 @@ def update():
 def draw():
     """Dessin de l'image (30 fois / sec)"""
     pyxel.cls(6)                                    # efface l'ecran en noir
-    pyxel.blt(obstacle_x, obstacle_y, 2, 76, 9, taille_obstacle_x, taille_obstacle_y, 6)  #sapin de noel
-    #pyxel.blt(perso_x, perso_y, 0, 29, 51, taille_perso_x, taille_perso_y, 0)    # sprite du personnage (x, y, img, u, v, l, h, 0) 19 33
-    pyxel.blt(perso_x, perso_y, 2, 28, 27, taille_perso_x, taille_perso_y, 6)    # sprite du personnage version petit(x, y, img, u, v, l, h, 0) 
     pyxel.blt(0, sol, 1, 0, 0, 255, 16, 0)          #Dessine le sol
-    #pyxel.rect(obstacle_x, obstacle_y, taille_obstacle_x, taille_obstacle_y, 3)
+    pyxel.rect(0, 60, 100, 20, 7)
+    pyxel.blt(obstacle_x, obstacle_y, 2, 76, 9, taille_obstacle_x, taille_obstacle_y, 6)  #sapin de noel
+    pyxel.blt(cadeau_x, cadeau_y, 2, 20, 107, taille_cadeau_x, taille_cadeau_y, 6)   #cadeau 
+    pyxel.blt(perso_x, perso_y, 2, 28, 27, taille_perso_x, taille_perso_y, 6)    # sprite du personnage (x, y, img, u, v, l, h, 0) 
+    if collision(perso_x, perso_y, taille_perso_x, taille_perso_y, obstacle_x, obstacle_y, taille_obstacle_x, taille_obstacle_y):
+        pyxel.text(46, 56, "GAME OVER", 8)
+    pyxel.text(10, 10, "CADEAUX : " + str(nb_cadeaux), 8)
+    
 
 
-pyxel.run(update, draw)   
+pyxel.run(update, draw)
