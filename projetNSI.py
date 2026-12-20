@@ -9,7 +9,7 @@ fin_de_partie = False
 #Variables de l'environnement
 fenetre_x = 254
 fenetre_y = 128
-sol = 112
+#sol = 112
 nb_cadeaux = 0
 
 #position initiale du personnage (coin haut gauche du carré)
@@ -23,19 +23,28 @@ vitesse = 2
 taille_obstacle_x = 9
 taille_obstacle_y = 14
 obstacle_x = 100
-obstacle_y = sol - taille_obstacle_y
+obstacle_y = 112 - taille_obstacle_y
 
 #Variables des cadeaux
 taille_cadeau_x = 8
 taille_cadeau_y = 9
 cadeau_x = 140
-cadeau_y = sol - taille_cadeau_y
+cadeau_y = 112 - taille_cadeau_y
 
 #Variables de la plateforme
 taille_plateforme_x = 100
-taille_plateforme_y = 20
+taille_plateforme_y = 10
 plateforme_x = 0
 plateforme_y = 60
+
+#Liste des plateformes (x, y, taille_x, taille_y)
+plateformes = [
+    (0, 112, 154, 16),     # sol
+    (0, 60, 100, 10),
+    (160, 102, 50, 10),
+    (135, 80, 20, 10),
+    (110, 70, 15, 10)
+]
 
 #Variables du saut
 saut_actif = False
@@ -50,8 +59,10 @@ def collision(x1, y1, l1, h1, x2, y2, l2, h2):
 
 
 
-def collision_plateforme(x, y, ancien_y, px, py, pl, ph):
+def collision_plateforme(x, y, ancien_y, plateforme):
     """Renvoie True si le personnage atterit sur une plateforme"""
+    
+    px, py, pl, ph = plateforme
     
     bas_perso = y + taille_perso_y
     ancien_bas = ancien_y + taille_perso_y
@@ -62,7 +73,7 @@ def collision_plateforme(x, y, ancien_y, px, py, pl, ph):
     #Le personnage traverse le haut de la plateforme en tombant et pas en montant
     vertical = ancien_bas <= py and bas_perso >= py
     
-    return horizontal and vertical
+    return horizontal and vertical and vitesse_chute >= 0
     
 
 def deplacer_perso(x, y):
@@ -86,21 +97,21 @@ def deplacer_perso(x, y):
     ancien_y = y
     
     #Gravité
-    if saut_actif or y < sol - taille_perso_y:
-        vitesse_chute += gravité
-        y += vitesse_chute
+    vitesse_chute += gravité
+    y += vitesse_chute
     
-    #Vérifier si collision avec une plateforme
-    if collision_plateforme(x, y, ancien_y, plateforme_x, plateforme_y, taille_plateforme_x, taille_plateforme_y):
-        y = plateforme_y - taille_perso_y
-        vitesse_chute = 0
-        saut_actif = False
-    
-    #Vérifier si collision avec le sol
-    elif y >= sol - taille_perso_y:
-        y = sol - taille_perso_y
-        vitesse_chute = 0
-        saut_actif = False
+    #Vérifier collision avec toutes les plateformes 
+    for plateforme in plateformes :
+        
+        if collision_plateforme(x, y, ancien_y, plateforme):
+            
+            px, py, pl, ph = plateforme
+            
+            y = py - taille_perso_y
+            vitesse_chute = 0
+            saut_actif = False
+            
+            break
 
 
     return x, y
@@ -133,8 +144,13 @@ def update():
 def draw():
     """Dessin de l'image (30 fois / sec)"""
     pyxel.cls(6)                                    # efface l'ecran en noir
-    pyxel.blt(0, sol, 1, 0, 0, 255, 16, 0)          #Dessine le sol
-    pyxel.rect(0, 60, 100, 20, 7)
+    #pyxel.blt(0, sol, 1, 0, 0, 255, 16, 0)          #Dessine le sol
+    for plateforme in plateformes :
+        
+        px, py, pl, ph = plateforme
+        
+        pyxel.rect(px, py, pl, ph, 7)
+        
     pyxel.blt(obstacle_x, obstacle_y, 2, 76, 9, taille_obstacle_x, taille_obstacle_y, 6)  #sapin de noel
     pyxel.blt(cadeau_x, cadeau_y, 2, 20, 107, taille_cadeau_x, taille_cadeau_y, 6)   #cadeau 
     pyxel.blt(perso_x, perso_y, 2, 28, 27, taille_perso_x, taille_perso_y, 6)    # sprite du personnage (x, y, img, u, v, l, h, 0) 
