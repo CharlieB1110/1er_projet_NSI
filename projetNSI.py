@@ -47,7 +47,7 @@ plateformes = [
 ]
 
 #Variables du saut
-saut_actif = False
+saut_actif = True
 gravité = 1
 hauteur_saut = -8
 vitesse_chute = 0
@@ -81,37 +81,59 @@ def deplacer_perso(x, y):
     
     global saut_actif, vitesse_chute
     
+    #Mémoriser l'ancienne position
+    ancien_x = x
+    ancien_y = y
         
     #Déplacements horizontaux
     if pyxel.btn(pyxel.KEY_RIGHT) and x < fenetre_x - taille_perso_x:
         x += vitesse
     if pyxel.btn(pyxel.KEY_LEFT) and x > 0:
         x -= vitesse
+        
+    #Vérifier collisions horizontales avec plateformes
+    for plateforme in plateformes :
+        
+        px, py, pl, ph = plateforme
+        
+        if collision(x, y, taille_perso_x, taille_perso_y, px, py, pl, ph):
+            
+            #Collision par la gauche
+            if ancien_x + taille_perso_x <= px :
+                x = px - taille_perso_x
+            
+            #Collision par la droite
+            elif ancien_x >= px + pl :
+                x = px + pl
     
     #Sauts
     if pyxel.btn(pyxel.KEY_SPACE) and not saut_actif:
         vitesse_chute = hauteur_saut
         saut_actif = True
         
-    #Mémoriser l'ancienne position verticale
-    ancien_y = y
-    
     #Gravité
     vitesse_chute += gravité
     y += vitesse_chute
+    saut_actif = True
     
-    #Vérifier collision avec toutes les plateformes 
+    #Vérifier collisions verticales avec plateformes 
     for plateforme in plateformes :
         
-        if collision_plateforme(x, y, ancien_y, plateforme):
+        px, py, pl, ph = plateforme
+        
+        if collision(x, y, taille_perso_x, taille_perso_y, px, py, pl, ph):
             
-            px, py, pl, ph = plateforme
+            #Collision par le dessus
+            if ancien_y + taille_perso_y <= py and vitesse_chute >= 0 :
+                y = py - taille_perso_y
+                vitesse_chute = 0
+                saut_actif = False
             
-            y = py - taille_perso_y
-            vitesse_chute = 0
-            saut_actif = False
+            #Collision par le dessous
+            elif ancien_y >= py + ph and vitesse_chute < 0 :
+                y = py + ph
+                vitesse_chute = 0
             
-            break
 
 
     return x, y
@@ -144,7 +166,8 @@ def update():
 def draw():
     """Dessin de l'image (30 fois / sec)"""
     pyxel.cls(6)                                    # efface l'ecran en noir
-    #pyxel.blt(0, sol, 1, 0, 0, 255, 16, 0)          #Dessine le sol
+
+    #Dessin des plateformes 
     for plateforme in plateformes :
         
         px, py, pl, ph = plateforme
@@ -156,7 +179,7 @@ def draw():
     pyxel.blt(perso_x, perso_y, 2, 28, 27, taille_perso_x, taille_perso_y, 6)    # sprite du personnage (x, y, img, u, v, l, h, 0) 
     if collision(perso_x, perso_y, taille_perso_x, taille_perso_y, obstacle_x, obstacle_y, taille_obstacle_x, taille_obstacle_y):
         pyxel.text(46, 56, "GAME OVER", 8)
-    pyxel.text(10, 10, "CADEAUX : " + str(nb_cadeaux), 8)
+    pyxel.text(10, 10, "CADEAUX : " + str(nb_cadeaux) + " / 3", 8)
     
 
 
