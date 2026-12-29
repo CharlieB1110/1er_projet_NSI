@@ -19,23 +19,17 @@ perso_x = 60
 perso_y = 60 - taille_perso_y
 vitesse = 2
 
-#Variables de l'obstacle
-taille_obstacle_x = 9
-taille_obstacle_y = 14
-obstacle_x = 100
-obstacle_y = 112 - taille_obstacle_y
+#Liste des obstacles (x, y, taille_x, taille_y)
+obstacles = [
+    (100, 98, 9, 14),
+    (80, 98, 9, 14)
+]
 
-#Variables des cadeaux
-taille_cadeau_x = 8
-taille_cadeau_y = 9
-cadeau_x = 140
-cadeau_y = 112 - taille_cadeau_y
-
-#Variables de la plateforme
-taille_plateforme_x = 100
-taille_plateforme_y = 10
-plateforme_x = 0
-plateforme_y = 60
+#Liste des cadeaux (x, y, taille_x, taille_y)
+cadeaux = [
+    (140, 103, 8, 9),
+    (10, 51, 8, 9)
+]
 
 #Liste des plateformes (x, y, taille_x, taille_y)
 plateformes = [
@@ -146,17 +140,28 @@ def update():
     """Mise à jour des variables (30 fois par seconde)"""
     global perso_x, perso_y, fin_de_partie, nb_cadeaux, cadeau_x, cadeau_y
     
+    fin_de_partie = False
+    
     #Déplacements du personnage
     perso_x, perso_y = deplacer_perso(perso_x, perso_y)
     
     #Détection des collisions entre personnage et obstacle
-    if collision(perso_x, perso_y, taille_perso_x, taille_perso_y, obstacle_x, obstacle_y, taille_obstacle_x, taille_obstacle_y):
-        fin_de_partie = True
+    for obstacle in obstacles :
+        
+        ox, oy, ol, oh = obstacle
+        
+        if collision(perso_x, perso_y, taille_perso_x, taille_perso_y, ox, oy, ol, oh):
+            fin_de_partie = True
 
-    if collision(perso_x, perso_y, taille_perso_x, taille_perso_y, cadeau_x, cadeau_y, taille_cadeau_x, taille_cadeau_y):
-        nb_cadeaux += 1
-        cadeau_x = -100
-        cadeau_y = -100
+    #Détection des collisions entre personnage et cadeau
+    for i in range(len(cadeaux)):
+        
+        cx, cy, cl, ch = cadeaux[i]
+        
+        if collision(perso_x, perso_y, taille_perso_x, taille_perso_y, cx, cy, cl, ch):
+            
+            nb_cadeaux += 1
+            cadeaux[i] = (-100, -100, cl, ch)
         
     
     #print(fin_de_partie)
@@ -174,10 +179,25 @@ def draw():
         
         pyxel.rect(px, py, pl, ph, 7)
         
-    pyxel.blt(obstacle_x, obstacle_y, 2, 76, 9, taille_obstacle_x, taille_obstacle_y, 6)  #sapin de noel
-    pyxel.blt(cadeau_x, cadeau_y, 2, 20, 107, taille_cadeau_x, taille_cadeau_y, 6)   #cadeau 
-    pyxel.blt(perso_x, perso_y, 2, 28, 27, taille_perso_x, taille_perso_y, 6)    # sprite du personnage (x, y, img, u, v, l, h, 0) 
-    if collision(perso_x, perso_y, taille_perso_x, taille_perso_y, obstacle_x, obstacle_y, taille_obstacle_x, taille_obstacle_y):
+    #Dessin des obstacles
+    for obstacle in obstacles :
+        
+        ox, oy, ol, oh = obstacle
+        
+        pyxel.blt(ox, oy, 2, 76, 9, ol, oh, 6)
+    
+    #Dessin des cadeaux
+    for cadeau in cadeaux :
+        
+        cx, cy, cl, ch = cadeau
+        
+        pyxel.blt(cx, cy, 2, 20, 107, cl, ch, 6)
+    
+    
+    
+    pyxel.blt(perso_x, perso_y, 2, 28, 27, taille_perso_x, taille_perso_y, 6)    # sprite du personnage (x, y, img, u, v, l, h, 0)
+    
+    if fin_de_partie:
         pyxel.text(46, 56, "GAME OVER", 8)
     pyxel.text(10, 10, "CADEAUX : " + str(nb_cadeaux) + " / 3", 8)
     
