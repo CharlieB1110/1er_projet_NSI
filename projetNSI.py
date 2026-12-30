@@ -19,28 +19,29 @@ perso_x = 60
 perso_y = 60 - taille_perso_y
 vitesse = 2
 
-#Liste des obstacles (x, y, taille_x, taille_y)
+#Liste des obstacles (x, y, l, h)
 obstacles = [
     (100, 98, 9, 14),
     (80, 98, 9, 14)
 ]
 
-#Liste des cadeaux (x, y, taille_x, taille_y)
+#Liste des cadeaux (x, y, l, h)
 cadeaux = [
     (140, 103, 8, 9),
     (10, 51, 8, 9)
 ]
 
-#Liste des plateformes (x, y, taille_x, taille_y)
+#Liste des plateformes (x, y, l, h)
 plateformes = [
-    (0, 112, 154, 16),     # sol
+    (0, 112, 154, 16), (220, 112, 500, 16),     # sol
+    (-100, -1000, 100, 2000),
     (0, 60, 100, 10),
     (160, 102, 50, 10),
     (135, 80, 20, 10),
     (110, 70, 15, 10)
 ]
 
-#Variables du saut
+#Variables de la gravité
 saut_actif = True
 gravité = 1
 hauteur_saut = -8
@@ -68,12 +69,39 @@ def collision_plateforme(x, y, ancien_y, plateforme):
     vertical = ancien_bas <= py and bas_perso >= py
     
     return horizontal and vertical and vitesse_chute >= 0
+
+
+def deplacer_decor(décalage) :
+    """Déplace tous les éléments de décor"""
+    
+    #Déplacer les plateformes
+    for i in range(len(plateformes)) :
+        
+        px, py, pl, ph = plateformes[i]
+        
+        plateformes[i] = (px + décalage, py, pl, ph)
+    
+    #Déplacer les obstacles
+    for i in range(len(obstacles)) :
+        
+        ox, oy, ol, oh = obstacles[i]
+        
+        obstacles[i] = (ox + décalage, oy, ol, oh)
+        
+    #Déplacer les cadeaux
+    for i in range(len(cadeaux)) :
+        
+        cx, cy, cl, ch = cadeaux[i]
+        
+        cadeaux[i] = (cx + décalage, cy, cl, ch)
     
 
 def deplacer_perso(x, y):
     """Renvoie la nouvelle position du personnage selon les touches appuyées"""
     
-    global saut_actif, vitesse_chute
+    global saut_actif, vitesse_chute, fin_de_partie, nb_cadeaux
+    
+    
     
     #Mémoriser l'ancienne position
     ancien_x = x
@@ -85,19 +113,42 @@ def deplacer_perso(x, y):
     if pyxel.btn(pyxel.KEY_LEFT) and x > 0:
         x -= vitesse
         
+    #Défilement du décor
+    décalage = 0
+        
+    #Défilement du décor quand le personnage est à droite de l'écran
+    if pyxel.btn(pyxel.KEY_RIGHT) and x >= fenetre_x - 50 :
+        
+        x = fenetre_x - 50
+        décalage = -vitesse
+        
+    #Défilement du décor quand le personnage est à gauche de l'écran
+    if pyxel.btn(pyxel.KEY_LEFT) and x <= 50 :
+        
+        x = 50
+        décalage = vitesse
+        
+    if décalage != 0 :
+        deplacer_decor(décalage)
+        
+    #Déplacement relatif du personnage par rapport aux plateformes
+    déplacement_relatif = (x - ancien_x) - décalage
+        
     #Vérifier collisions horizontales avec plateformes
-    for plateforme in plateformes :
+    for i in range(len(plateformes)) :
         
-        px, py, pl, ph = plateforme
+        px, py, pl, ph = plateformes[i]
         
-        if collision(x, y, taille_perso_x, taille_perso_y, px, py, pl, ph):
+        collision_verticale = y < py + ph and py < y + taille_perso_y
+        
+        collision_horizontale = x < px + pl and px < x + taille_perso_x
+        
+        if collision_verticale and collision_horizontale :
             
-            #Collision par la gauche
-            if ancien_x + taille_perso_x <= px :
+            if déplacement_relatif > 0 :
                 x = px - taille_perso_x
-            
-            #Collision par la droite
-            elif ancien_x >= px + pl :
+                
+            if déplacement_relatif < 0 :
                 x = px + pl
     
     #Sauts
@@ -111,9 +162,9 @@ def deplacer_perso(x, y):
     saut_actif = True
     
     #Vérifier collisions verticales avec plateformes 
-    for plateforme in plateformes :
+    for i in range(len(plateformes)) :
         
-        px, py, pl, ph = plateforme
+        px, py, pl, ph = plateformes[i]
         
         if collision(x, y, taille_perso_x, taille_perso_y, px, py, pl, ph):
             
@@ -127,6 +178,25 @@ def deplacer_perso(x, y):
             elif ancien_y >= py + ph and vitesse_chute < 0 :
                 y = py + ph
                 vitesse_chute = 0
+                
+    #Détection des collisions entre personnage et obstacle
+    for i in range(len(obstacles)) :
+        
+        ox, oy, ol, oh = obstacles[i]
+        
+        if collision(x, y, taille_perso_x, taille_perso_y, ox, oy, ol, oh):
+            fin_de_partie = True
+    
+    #Détection des collisions entre personnage et cadeau
+    for i in range(len(cadeaux)):
+        
+        cx, cy, cl, ch = cadeaux[i]
+        
+        if collision(x, y, taille_perso_x, taille_perso_y, cx, cy, cl, ch):
+            
+            nb_cadeaux += 1
+            cadeaux[i] = (-1000, -1000, cl, ch)
+
             
 
 
@@ -144,24 +214,6 @@ def update():
     
     #Déplacements du personnage
     perso_x, perso_y = deplacer_perso(perso_x, perso_y)
-    
-    #Détection des collisions entre personnage et obstacle
-    for obstacle in obstacles :
-        
-        ox, oy, ol, oh = obstacle
-        
-        if collision(perso_x, perso_y, taille_perso_x, taille_perso_y, ox, oy, ol, oh):
-            fin_de_partie = True
-
-    #Détection des collisions entre personnage et cadeau
-    for i in range(len(cadeaux)):
-        
-        cx, cy, cl, ch = cadeaux[i]
-        
-        if collision(perso_x, perso_y, taille_perso_x, taille_perso_y, cx, cy, cl, ch):
-            
-            nb_cadeaux += 1
-            cadeaux[i] = (-100, -100, cl, ch)
         
     
     #print(fin_de_partie)
@@ -170,7 +222,7 @@ def update():
 
 def draw():
     """Dessin de l'image (30 fois / sec)"""
-    pyxel.cls(6)                                    # efface l'ecran en noir
+    pyxel.cls(6)                                    # efface l'ecran en bleu clair
 
     #Dessin des plateformes 
     for plateforme in plateformes :
